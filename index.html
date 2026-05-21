@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Attendance Summary | OddiHost</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    :root[data-theme="dark"] {
+      --bg:#09090b;--bg2:#111113;--card:#18181b;--card-hover:#1f1f24;
+      --border:#27272a;--border2:#3f3f46;--text:#fafafa;--text2:#a1a1aa;
+      --text3:#52525b;--accent:#6366f1;--accent-glow:rgba(99,102,241,0.22);
+      --header:rgba(9,9,11,0.9);--grid-line:rgba(255,255,255,0.025);--donut-bg:#2d2d30;
+    }
+    :root[data-theme="light"] {
+      --bg:#f4f4f8;--bg2:#ececf5;--card:#ffffff;--card-hover:#f0f0ff;
+      --border:#e4e4e7;--border2:#c4c4d4;--text:#09090b;--text2:#52525b;
+      --text3:#a1a1aa;--accent:#4f46e5;--accent-glow:rgba(79,70,229,0.12);
+      --header:rgba(244,244,248,0.92);--grid-line:rgba(0,0,0,0.03);--donut-bg:#dde0e7;
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    html{scroll-behavior:smooth}
+    body{background:var(--bg);color:var(--text);font-family:'Poppins',sans-serif;min-height:100vh;transition:background .4s,color .4s;overflow-x:hidden}
+    .grid-bg{position:fixed;inset:0;pointer-events:none;z-index:0;background-image:linear-gradient(var(--grid-line) 1px,transparent 1px),linear-gradient(90deg,var(--grid-line) 1px,transparent 1px);background-size:44px 44px}
+    header{position:sticky;top:0;z-index:50;background:var(--header);backdrop-filter:blur(24px);border-bottom:1px solid var(--border);transition:background .4s,border-color .4s}
+    .hdr{max-width:1200px;margin:0 auto;padding:0 2rem;height:68px;display:flex;align-items:center;justify-content:space-between}
+    .logo-wrap{display:flex;align-items:center;gap:10px}
+    .logo-box{width:38px;height:38px;background:linear-gradient(135deg,var(--accent),#a855f7);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:17px;box-shadow:0 0 18px var(--accent-glow)}
+    .logo-text{font-size:1.05rem;font-weight:800;letter-spacing:-.01em;color:var(--text)}
+    .logo-text span{color:var(--accent)}
+    .theme-btn{width:42px;height:42px;border-radius:12px;border:1px solid var(--border2);background:var(--card);color:var(--text2);display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;transition:all .2s}
+    .theme-btn:hover{border-color:var(--accent);background:var(--card-hover)}
+    main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:2.5rem 2rem 5rem}
+
+    /* STUDENT CARD */
+    .student-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:2rem;margin-bottom:1.5rem;display:flex;align-items:center;gap:2rem;position:relative;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,.35);animation:slideDown .55s cubic-bezier(.22,1,.36,1) both;transition:background .4s,border-color .4s}
+    .student-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--accent),#a855f7,#ec4899)}
+    .avatar{width:78px;height:78px;background:linear-gradient(135deg,var(--accent),#a855f7);border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:1.8rem;font-weight:800;color:#fff;flex-shrink:0;box-shadow:0 0 26px var(--accent-glow)}
+    .student-info{flex:1}
+    .student-name{font-size:1.5rem;font-weight:800;letter-spacing:-.03em;margin-bottom:.6rem}
+    .chips{display:flex;gap:.6rem;flex-wrap:wrap}
+    .chip{font-size:.72rem;font-weight:500;color:var(--text2);background:var(--bg2);border:1px solid var(--border);padding:5px 12px;border-radius:20px;transition:background .4s,border-color .4s;display:flex;align-items:center;gap:5px}
+    .chip-dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+    .overall-box{text-align:center;background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:1.2rem 2rem;flex-shrink:0;transition:background .4s,border-color .4s}
+    .overall-num{font-size:2.6rem;font-weight:900;line-height:1;background:linear-gradient(135deg,#22c55e,#4ade80);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+    .overall-lbl{font-size:.65rem;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;margin-top:4px}
+
+    /* PIE STATS ROW */
+    .pie-stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:1.8rem;animation:fadeUp .5s ease .15s both}
+    .pie-stat-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:1.5rem 1.4rem;display:flex;align-items:center;gap:1.2rem;box-shadow:0 6px 28px rgba(0,0,0,.28);transition:background .4s,border-color .4s,transform .2s}
+    .pie-stat-card:hover{transform:translateY(-3px)}
+    .donut-wrap{position:relative;flex-shrink:0}
+    .donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+    .donut-pct{font-size:.9rem;font-weight:800;line-height:1}
+    .donut-sub-lbl{font-size:.42rem;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-top:1px}
+    .pie-stat-info{flex:1;min-width:0}
+    .pie-stat-value{font-size:1.75rem;font-weight:900;line-height:1;margin-bottom:2px}
+    .pie-stat-label{font-size:.65rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.1em}
+    .pie-stat-sub{font-size:.62rem;color:var(--text3);margin-top:4px}
+
+    /* SEC HEADER */
+    .sec-hdr{display:flex;align-items:center;gap:1rem;margin-bottom:1.2rem}
+    .sec-title{font-size:.78rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.12em;white-space:nowrap}
+    .sec-line{flex:1;height:1px;background:var(--border)}
+    .chart-hint{font-size:.68rem;font-weight:500;color:var(--text3);display:flex;align-items:center;gap:5px;white-space:nowrap}
+
+    /* LEGEND */
+    .legend{display:flex;gap:1.5rem;flex-wrap:wrap;margin-bottom:1rem;animation:fadeUp .5s ease .2s both}
+    .leg-item{display:flex;align-items:center;gap:7px;font-size:.74rem;font-weight:500;color:var(--text2)}
+    .leg-dot{width:11px;height:11px;border-radius:3px}
+
+    /* CHART */
+    .chart-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:2rem;box-shadow:0 8px 40px rgba(0,0,0,.3);animation:fadeUp .5s ease .25s both;transition:background .4s,border-color .4s}
+    .chart-wrap{position:relative;width:100%;height:340px;display:flex;align-items:flex-end}
+    .y-axis{display:flex;flex-direction:column-reverse;justify-content:space-between;height:100%;padding-bottom:44px;width:42px;flex-shrink:0}
+    .y-lbl{font-size:.63rem;font-weight:500;color:var(--text3);text-align:right;padding-right:8px}
+    .chart-area{flex:1;position:relative;height:100%;display:flex;flex-direction:column}
+    .grid-lines{position:absolute;inset:0;bottom:44px;pointer-events:none}
+    .grid-line-h{position:absolute;left:0;right:0;height:1px;background:var(--border);opacity:.6}
+    .bars-row{display:flex;align-items:flex-end;gap:10px;height:calc(100% - 44px);padding:0 6px;position:relative;z-index:2}
+    .bar-group{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;cursor:pointer;gap:4px}
+    .bar-wrapper{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;position:relative}
+    .bar{width:100%;max-width:52px;border-radius:8px 8px 0 0;position:relative;transition:filter .2s,transform .2s;transform-origin:bottom;animation:growBar .75s cubic-bezier(.34,1.56,.64,1) both}
+    .bar.green{background:linear-gradient(180deg,#4ade80,#16a34a);box-shadow:0 -4px 18px rgba(74,222,128,.3)}
+    .bar.yellow{background:linear-gradient(180deg,#fbbf24,#d97706);box-shadow:0 -4px 18px rgba(251,191,36,.3)}
+    .bar.red{background:linear-gradient(180deg,#f87171,#dc2626);box-shadow:0 -4px 18px rgba(248,113,113,.3)}
+    .bar-group:hover .bar{filter:brightness(1.18);transform:scaleY(1.03)}
+    .bar-pct{position:absolute;top:-20px;left:50%;transform:translateX(-50%);font-size:.62rem;font-weight:700;color:var(--text2);white-space:nowrap}
+    .bar-lbl{font-size:.6rem;font-weight:500;color:var(--text2);text-align:center;height:36px;display:flex;align-items:center;justify-content:center;word-break:break-word;line-height:1.3;padding:0 2px}
+    .click-hint-overlay{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(99,102,241,.92);color:#fff;font-size:.62rem;font-weight:700;padding:4px 10px;border-radius:20px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}
+    .bar-group:hover .click-hint-overlay{opacity:1}
+
+    /* STATS */
+    .stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-top:2rem;animation:fadeUp .5s ease .4s both}
+    .stat-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1.4rem;text-align:center;box-shadow:0 4px 20px rgba(0,0,0,.2);transition:background .4s,border-color .4s,transform .2s}
+    .stat-card:hover{transform:translateY(-3px)}
+    .stat-num{font-size:1.9rem;font-weight:800;line-height:1;margin-bottom:4px}
+    .stat-lbl{font-size:.68rem;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.07em}
+
+    /* OVERVIEW GRID */
+    .overview-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-top:1rem}
+    .sub-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1rem 1.1rem .9rem;box-shadow:0 4px 20px rgba(0,0,0,.2);transition:background .4s,border-color .4s,transform .22s,box-shadow .22s;cursor:pointer;position:relative;overflow:hidden}
+    .sub-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2.5px}
+    .sub-card.green::before{background:linear-gradient(90deg,#4ade80,#22c55e)}
+    .sub-card.yellow::before{background:linear-gradient(90deg,#fbbf24,#f59e0b)}
+    .sub-card.red::before{background:linear-gradient(90deg,#f87171,#dc2626)}
+    .sub-card:hover{transform:translateY(-4px);box-shadow:0 12px 36px rgba(0,0,0,.32);border-color:var(--border2)}
+    .sub-card-top{display:flex;align-items:center;gap:9px;margin-bottom:.75rem}
+    .sub-icon-sm{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:.95rem;flex-shrink:0}
+    .sub-name{font-size:.78rem;font-weight:700;color:var(--text);line-height:1.2}
+    .sub-code{font-size:.6rem;font-weight:500;color:var(--text3)}
+    .sub-card-body{display:flex;align-items:center;gap:.85rem}
+    .sub-donut-wrap{position:relative;flex-shrink:0}
+    .sub-donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+    .sub-donut-pct{font-size:.68rem;font-weight:800;line-height:1}
+    .sub-donut-tiny{font-size:.36rem;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em}
+    .sub-card-info{flex:1;min-width:0}
+    .sub-nums{display:flex;flex-direction:column;gap:5px;margin-bottom:7px}
+    .sub-num-row{display:flex;align-items:center;gap:5px}
+    .sub-num-dot{width:7px;height:7px;border-radius:2px;flex-shrink:0}
+    .sub-num-label{font-size:.58rem;font-weight:500;color:var(--text3);flex:1}
+    .sub-num-val{font-size:.6rem;font-weight:700;color:var(--text2)}
+    .bunk-tag{display:inline-flex;align-items:center;gap:4px;font-size:.56rem;font-weight:700;padding:3px 8px;border-radius:6px;border:1px solid;line-height:1.4}
+    .bunk-tag.safe{background:rgba(74,222,128,.1);border-color:rgba(74,222,128,.35);color:#4ade80}
+    .bunk-tag.warning{background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.35);color:#fbbf24}
+    .bunk-tag.critical{background:rgba(248,113,113,.1);border-color:rgba(248,113,113,.35);color:#f87171}
+    .bunk-tag.edge{background:rgba(156,163,175,.1);border-color:rgba(156,163,175,.35);color:#9ca3af}
+
+    .dl-btn{display:inline-flex;align-items:center;gap:8px;background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;padding:10px 22px;border-radius:12px;font-size:.82rem;font-weight:700;cursor:pointer;border:none;font-family:'Poppins',sans-serif;box-shadow:0 4px 20px rgba(34,197,94,.3);transition:all .2s}
+    .dl-btn:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(34,197,94,.45)}
+
+    footer{position:relative;z-index:1;background:var(--bg2);border-top:1px solid var(--border);text-align:center;padding:1.8rem;transition:background .4s,border-color .4s}
+    .footer-brand{font-size:.9rem;font-weight:800;color:var(--accent);margin-bottom:4px}
+    .footer-text{font-size:.7rem;color:var(--text3)}
+
+    /* TOOLTIP */
+    .tip{position:fixed;z-index:300;background:#18181b;border:1px solid #3f3f46;border-radius:10px;padding:8px 12px;font-size:.7rem;font-weight:600;color:#fafafa;pointer-events:none;opacity:0;transition:opacity .15s;box-shadow:0 8px 24px rgba(0,0,0,.5);white-space:nowrap}
+    .tip.show{opacity:1}
+    .tip-row{display:flex;align-items:center;gap:7px;margin:2px 0}
+    .tip-dot{width:9px;height:9px;border-radius:3px;flex-shrink:0}
+
+    @keyframes slideDown{from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes growBar{from{height:0!important;opacity:0}}
+
+    @media(max-width:900px){.overview-grid{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:640px){
+      .student-card{flex-direction:column;text-align:center}.chips{justify-content:center}.overall-box{width:100%}
+      .pie-stats-row{grid-template-columns:1fr}.overview-grid{grid-template-columns:1fr}.stats-row{grid-template-columns:1fr}
+      main{padding:1.5rem 1rem 3rem}
+    }
+  </style>
+</head>
+<body>
+<div class="grid-bg"></div>
+<div class="tip" id="tip"></div>
+
+<header>
+  <div class="hdr">
+    <div class="logo-wrap">
+      <div class="logo-box">📊</div>
+      <div class="logo-text">ATTENDANCE <span>SUMMARY</span></div>
+    </div>
+    <button class="theme-btn" id="themeBtn">🌙</button>
+  </div>
+</header>
+
+<main>
+  <div class="student-card">
+    <div class="avatar" id="avatarEl"></div>
+    <div class="student-info">
+      <div class="student-name" id="nameEl"></div>
+      <div class="chips" id="chipsEl"></div>
+    </div>
+    <div class="overall-box">
+      <div class="overall-num" id="overallEl"></div>
+      <div class="overall-lbl">Overall Attendance</div>
+    </div>
+  </div>
+
+  <!-- 3 Donut Summary Cards -->
+  <div class="pie-stats-row" id="pieStatsRow"></div>
+
+  <div class="sec-hdr" style="animation:fadeUp .5s ease .15s both">
+    <div class="sec-title">Subject-wise Attendance</div>
+    <div class="sec-line"></div>
+    <button class="dl-btn" onclick="downloadExcel()">⬇ Download Excel</button>
+  </div>
+
+  <div class="legend">
+    <div class="leg-item"><div class="leg-dot" style="background:#4ade80"></div> Above 75% — Safe</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#fbbf24"></div> 60–75% — Warning</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#f87171"></div> Below 60% — Critical</div>
+    <div class="chart-hint" style="margin-left:auto">👆 Click bar for details</div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-wrap">
+      <div class="y-axis">
+        <div class="y-lbl">0%</div><div class="y-lbl">20%</div><div class="y-lbl">40%</div>
+        <div class="y-lbl">60%</div><div class="y-lbl">80%</div><div class="y-lbl">100%</div>
+      </div>
+      <div class="chart-area">
+        <div class="grid-lines" id="gridLines"></div>
+        <div class="bars-row" id="barsRow"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-num" style="color:#4ade80" id="statG"></div><div class="stat-lbl">Safe (≥75%)</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:#fbbf24" id="statY"></div><div class="stat-lbl">Warning (60–75%)</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:#f87171" id="statR"></div><div class="stat-lbl">Critical (&lt;60%)</div></div>
+  </div>
+
+  <div style="margin-top:2.5rem;animation:fadeUp .5s ease .5s both">
+    <div class="sec-hdr">
+      <div class="sec-title">Quick Overview</div>
+      <div class="sec-line"></div>
+      <div class="chart-hint">👆 Click card for subject details</div>
+    </div>
+    <div class="overview-grid" id="overviewGrid"></div>
+  </div>
+</main>
+
+<footer>
+  <div class="footer-brand">✦ OddiHost</div>
+  <div class="footer-text">© 2025 OddiHost. All Rights Reserved. | Attendance Management System v2.0</div>
+</footer>
+
+<script>
+const student={name:"Rahul Kumar",year:"Second Year",semester:"Semester IV",branch:"Computer Engineering",roll:"CE2024042",ay:"AY 2025-2026",overall:79.6,totalLectures:320,present:255,absent:65};
+const subjects=[
+  {id:1,name:"Data Structures",  code:"CS401",pct:88,icon:"🌳",total:40,present:35},
+  {id:2,name:"OS Concepts",       code:"CS402",pct:72,icon:"💻",total:40,present:29},
+  {id:3,name:"Database Mgmt",     code:"CS403",pct:55,icon:"🗄️",total:40,present:22},
+  {id:4,name:"Computer Networks", code:"CS404",pct:91,icon:"🌐",total:40,present:37},
+  {id:5,name:"Math-IV",           code:"MA401",pct:64,icon:"📐",total:40,present:26},
+  {id:6,name:"Software Engg",     code:"CS405",pct:48,icon:"⚙️",total:40,present:19},
+  {id:7,name:"Theory of Comp",    code:"CS406",pct:83,icon:"🧠",total:40,present:33},
+  {id:8,name:"Microprocessors",   code:"CS407",pct:76,icon:"🔧",total:40,present:30},
+];
+
+function colorClass(p){return p>=75?'green':p>=60?'yellow':'red'}
+function colorHex(p){return p>=75?'#4ade80':p>=60?'#fbbf24':'#f87171'}
+function bunkInfo(total,present){
+  const canMiss=Math.floor((present-.75*total)/.75);
+  const need=Math.ceil((.75*total-present)/.25);
+  if(canMiss>0)return{cls:'safe',icon:'✅',label:`Can skip ${canMiss} more`};
+  if(canMiss===0)return{cls:'edge',icon:'⚠️',label:"On the edge — don't bunk"};
+  if(present/total*100>=60)return{cls:'warning',icon:'⚡',label:`Need ${need} consecutive`};
+  return{cls:'critical',icon:'🚨',label:`Need ${need} consecutive`};
+}
+
+// Draw donut using canvas arc strokes
+function drawDonut(canvas,presentFrac,size,stroke,color,bg){
+  const ctx=canvas.getContext('2d');
+  const cx=size/2,cy=size/2,r=(size-stroke)/2;
+  ctx.clearRect(0,0,size,size);
+  // background ring
+  ctx.beginPath();ctx.arc(cx,cy,r,0,2*Math.PI);
+  ctx.strokeStyle=bg;ctx.lineWidth=stroke;ctx.lineCap='butt';ctx.stroke();
+  // present arc
+  if(presentFrac>0.005){
+    const end=-Math.PI/2+presentFrac*2*Math.PI;
+    ctx.beginPath();ctx.arc(cx,cy,r,-Math.PI/2,end);
+    ctx.strokeStyle=color;ctx.lineWidth=stroke;ctx.lineCap='round';ctx.stroke();
+  }
+  // gap (small absent arc start marker)
+  // Shine
+  const g=ctx.createLinearGradient(0,0,size,size);
+  g.addColorStop(0,'rgba(255,255,255,0.06)');g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.beginPath();ctx.arc(cx,cy,r,0,2*Math.PI);
+  ctx.strokeStyle=g;ctx.lineWidth=stroke*.5;ctx.stroke();
+}
+
+const tipEl=document.getElementById('tip');
+function showTip(e,rows){
+  tipEl.innerHTML=rows.map(r=>`<div class="tip-row"><div class="tip-dot" style="background:${r.c}"></div><span>${r.l}: <strong>${r.v}</strong></span></div>`).join('');
+  tipEl.classList.add('show');moveTip(e);
+}
+function moveTip(e){tipEl.style.left=(e.clientX+14)+'px';tipEl.style.top=(e.clientY-10)+'px'}
+function hideTip(){tipEl.classList.remove('show')}
+
+const html=document.documentElement;
+html.setAttribute('data-theme','dark');
+document.getElementById('themeBtn').addEventListener('click',()=>{
+  const d=html.getAttribute('data-theme')==='dark';
+  html.setAttribute('data-theme',d?'light':'dark');
+  document.getElementById('themeBtn').textContent=d?'☀️':'🌙';
+  setTimeout(renderAll,30);
+});
+
+document.getElementById('avatarEl').textContent=student.name.split(' ').map(w=>w[0]).join('');
+document.getElementById('nameEl').textContent=student.name;
+document.getElementById('overallEl').textContent=student.overall+'%';
+['Second Year','Semester IV','Computer Engineering','Roll: CE2024042','AY 2025-2026'].forEach(v=>{
+  const c=document.createElement('div');c.className='chip';
+  c.innerHTML=`<span class="chip-dot"></span>${v}`;
+  document.getElementById('chipsEl').appendChild(c);
+});
+
+function getDark(){return html.getAttribute('data-theme')==='dark'}
+
+function renderPieStats(){
+  const row=document.getElementById('pieStatsRow');row.innerHTML='';
+  const bg=getDark()?'#2d2d30':'#dde0e7';
+  const cfgs=[
+    {label:'Total Lectures',value:student.totalLectures,sub:'This Semester',frac:1,color:'#818cf8',vc:'#818cf8'},
+    {label:'Total Present', value:student.present,sub:Math.round(student.present/student.totalLectures*100)+'% Attended',frac:student.present/student.totalLectures,color:'#4ade80',vc:'#4ade80'},
+    {label:'Total Absent',  value:student.absent, sub:Math.round(student.absent/student.totalLectures*100)+'% Missed',  frac:student.absent/student.totalLectures, color:'#f87171',vc:'#f87171'},
+  ];
+  cfgs.forEach((cfg,i)=>{
+    const S=84,T=13;
+    const div=document.createElement('div');
+    div.className='pie-stat-card';
+    div.style.cssText=`animation:fadeUp .5s ease ${.15+i*.08}s both`;
+    div.innerHTML=`
+      <div class="donut-wrap" style="width:${S}px;height:${S}px">
+        <canvas id="psc${i}" width="${S}" height="${S}"></canvas>
+        <div class="donut-center">
+          <div class="donut-pct" style="color:${cfg.color}">${Math.round(cfg.frac*100)}%</div>
+          <div class="donut-sub-lbl">${cfg.frac===1?'total':'rate'}</div>
+        </div>
+      </div>
+      <div class="pie-stat-info">
+        <div class="pie-stat-value" style="color:${cfg.vc}">${cfg.value}</div>
+        <div class="pie-stat-label">${cfg.label}</div>
+        <div class="pie-stat-sub">${cfg.sub}</div>
+      </div>`;
+    row.appendChild(div);
+    setTimeout(()=>{
+      const c=document.getElementById('psc'+i);
+      drawDonut(c,cfg.frac,S,T,cfg.color,bg);
+      c.addEventListener('mousemove',e=>showTip(e,[{c:cfg.color,l:cfg.label,v:cfg.value}]));
+      c.addEventListener('mouseleave',hideTip);
+    },20);
+  });
+}
+
+const gl=document.getElementById('gridLines');
+[0,20,40,60,80,100].forEach(p=>{const l=document.createElement('div');l.className='grid-line-h';l.style.bottom=p+'%';gl.appendChild(l)});
+
+const barsRow=document.getElementById('barsRow');
+subjects.forEach((sub,i)=>{
+  const cls=colorClass(sub.pct);
+  const g=document.createElement('div');g.className='bar-group';
+  g.innerHTML=`<div class="bar-wrapper"><div class="bar ${cls}" style="height:${sub.pct}%;animation-delay:${i*.07}s"><div class="bar-pct">${sub.pct}%</div></div><div class="click-hint-overlay">View Details</div></div><div class="bar-lbl">${sub.name}</div>`;
+  g.addEventListener('click',()=>{sessionStorage.setItem('selectedSubject',JSON.stringify({...sub,studentName:student.name,year:student.year,semester:student.semester,ay:student.ay}));window.location.href='subject.html'});
+  barsRow.appendChild(g);
+});
+document.getElementById('statG').textContent=subjects.filter(s=>s.pct>=75).length;
+document.getElementById('statY').textContent=subjects.filter(s=>s.pct>=60&&s.pct<75).length;
+document.getElementById('statR').textContent=subjects.filter(s=>s.pct<60).length;
+
+function renderOverview(){
+  const grid=document.getElementById('overviewGrid');grid.innerHTML='';
+  const bg=getDark()?'#2d2d30':'#dde0e7';
+  const bgMap={green:'rgba(74,222,128,.12)',yellow:'rgba(251,191,36,.12)',red:'rgba(248,113,113,.12)'};
+  subjects.forEach((sub,i)=>{
+    const cls=colorClass(sub.pct);
+    const col=colorHex(sub.pct);
+    const absent=sub.total-sub.present;
+    const frac=sub.present/sub.total;
+    const bi=bunkInfo(sub.total,sub.present);
+    const S=70,T=10;
+    const card=document.createElement('div');
+    card.className=`sub-card ${cls}`;
+    card.style.cssText=`animation:fadeUp .5s ease ${.5+i*.06}s both`;
+    card.innerHTML=`
+      <div class="sub-card-top">
+        <div class="sub-icon-sm" style="background:${bgMap[cls]}">${sub.icon}</div>
+        <div style="min-width:0">
+          <div class="sub-name">${sub.name}</div>
+          <div class="sub-code">${sub.code}</div>
+        </div>
+      </div>
+      <div class="sub-card-body">
+        <div class="sub-donut-wrap" style="width:${S}px;height:${S}px">
+          <canvas id="subc${i}" width="${S}" height="${S}"></canvas>
+          <div class="sub-donut-center">
+            <div class="sub-donut-pct" style="color:${col}">${sub.pct}%</div>
+            <div class="sub-donut-tiny">present</div>
+          </div>
+        </div>
+        <div class="sub-card-info">
+          <div class="sub-nums">
+            <div class="sub-num-row">
+              <div class="sub-num-dot" style="background:${col}"></div>
+              <div class="sub-num-label">Present</div>
+              <div class="sub-num-val">${sub.present}/${sub.total}</div>
+            </div>
+            <div class="sub-num-row">
+              <div class="sub-num-dot" style="background:#52525b;border:1px solid #71717a"></div>
+              <div class="sub-num-label">Absent</div>
+              <div class="sub-num-val">${absent}</div>
+            </div>
+          </div>
+          <div class="bunk-tag ${bi.cls}">${bi.icon} ${bi.label}</div>
+        </div>
+      </div>`;
+    card.addEventListener('click',()=>{sessionStorage.setItem('selectedSubject',JSON.stringify({...sub,studentName:student.name,year:student.year,semester:student.semester,ay:student.ay}));window.location.href='subject.html'});
+    grid.appendChild(card);
+    setTimeout(()=>{
+      const c=document.getElementById('subc'+i);
+      drawDonut(c,frac,S,T,col,bg);
+      c.addEventListener('mousemove',e=>showTip(e,[{c:col,l:'Present',v:`${sub.present} (${sub.pct}%)`},{c:'#52525b',l:'Absent',v:absent}]));
+      c.addEventListener('mouseleave',hideTip);
+    },20);
+  });
+}
+
+function renderAll(){renderPieStats();renderOverview()}
+renderAll();
+
+function downloadExcel(){
+  const wb=XLSX.utils.book_new();
+  const data=[['Student Name',student.name],['Roll No',student.roll],['Year',student.year],['Semester',student.semester],['Branch',student.branch],['Academic Year',student.ay],['Overall Attendance',student.overall+'%'],['Total Lectures',student.totalLectures],['Total Present',student.present],['Total Absent',student.absent],[],['Subject','Code','Total','Present','Absent','Attendance %','Status'],...subjects.map(s=>[s.name,s.code,s.total,s.present,s.total-s.present,s.pct+'%',s.pct>=75?'Safe':s.pct>=60?'Warning':'Critical'])];
+  const ws=XLSX.utils.aoa_to_sheet(data);
+  ws['!cols']=[{wch:22},{wch:10},{wch:8},{wch:8},{wch:8},{wch:14},{wch:10}];
+  XLSX.utils.book_append_sheet(wb,ws,'Attendance Summary');
+  XLSX.writeFile(wb,`Attendance_${student.name.replace(' ','_')}_${student.ay}.xlsx`);
+}
+</script>
+</body>
+</html>
